@@ -17,52 +17,117 @@ import { createSupabaseBrowserClient } from "@/lib/supabase";
 import { setStoredAccessToken, syncCurrentUser } from "@/lib/client-api";
 
 const navItems = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/elections", label: "Elections", icon: ClipboardCheck },
-  { href: "/elections/new", label: "New Election", icon: PlusCircle },
-  { href: "/vote", label: "Vote", icon: Vote },
-  { href: "/explorer", label: "Explorer", icon: Blocks },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, adminOnly: true },
+  { href: "/elections", label: "Elections", icon: ClipboardCheck, adminOnly: true },
+  { href: "/elections/new", label: "New Election", icon: PlusCircle, adminOnly: true },
+  { href: "/vote", label: "Vote", icon: Vote, adminOnly: false },
+  { href: "/explorer", label: "Explorer", icon: Blocks, adminOnly: true },
 ];
+
+type AppRole = "ADMIN" | "VOTER";
+
+const authPages = new Set(["/login", "/register"]);
+const voterAllowedPages = new Set(["/vote"]);
+
+function isAdminPath(pathname: string) {
+  return (
+    pathname === "/dashboard" ||
+    pathname === "/explorer" ||
+    pathname === "/elections" ||
+    pathname.startsWith("/elections/")
+  );
+}
+
+function isActivePath(pathname: string, href: string) {
+  if (href === "/elections") {
+    return pathname === "/elections" || (pathname.startsWith("/elections/") && pathname !== "/elections/new");
+  }
+
+  if (href === "/elections/new") {
+    return pathname === "/elections/new";
+  }
+
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const isAuthPage = pathname === "/login" || pathname === "/register";
+  const isAuthPage = authPages.has(pathname);
   const [email, setEmail] = useState<string | null>(null);
+  const [role, setRole] = useState<AppRole | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
 
   useEffect(() => {
     const supabase = createSupabaseBrowserClient();
+
+    async function syncSession(accessToken: string | undefined, sessionEmail: string | undefined) {
+      setStoredAccessToken(accessToken ?? null);
+      setEmail(sessionEmail ?? null);
+
+      if (!accessToken) {
+        setRole(null);
+        setSessionReady(true);
+        return;
+      }
+
+      try {
+        const synced = await syncCurrentUser();
+        setRole(synced?.user.role ?? null);
+      } catch {
+        setRole(null);
+      } finally {
+        setSessionReady(true);
+      }
+    }
 
     supabase.auth.getSession().then(({ data }) => {
       setStoredAccessToken(data.session?.access_token ?? null);
       setEmail(data.session?.user.email ?? null);
       if (data.session?.access_token) {
-        void syncCurrentUser();
+        void syncSession(data.session.access_token, data.session.user.email);
+      } else {
+        setRole(null);
+        setSessionReady(true);
       }
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setStoredAccessToken(session?.access_token ?? null);
-      setEmail(session?.user.email ?? null);
-      if (session?.access_token) {
-        void syncCurrentUser();
-      }
+      void syncSession(session?.access_token, session?.user.email);
     });
 
     return () => listener.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (isAuthPage || !sessionReady) {
+      return;
+    }
+
+    if (!email && isAdminPath(pathname)) {
+      router.replace("/login");
+      return;
+    }
+
+    if (role === "VOTER" && !voterAllowedPages.has(pathname)) {
+      router.replace("/vote");
+    }
+  }, [email, isAuthPage, pathname, role, router, sessionReady]);
 
   async function handleLogout() {
     const supabase = createSupabaseBrowserClient();
     await supabase.auth.signOut();
     setStoredAccessToken(null);
     setEmail(null);
+    setRole(null);
     router.push("/login");
   }
 
   if (isAuthPage) {
     return <main className="min-h-screen bg-slate-50">{children}</main>;
   }
+
+  const visibleNavItems = navItems.filter((item) => role === "ADMIN" || !item.adminOnly);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-950">
@@ -77,9 +142,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
         <nav className="space-y-1 px-3 py-4">
-          {navItems.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
-            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const active = isActivePath(pathname, item.href);
             return (
               <Link
                 key={item.href}
@@ -100,9 +165,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
           <div className="flex min-h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             <nav className="flex gap-2 overflow-x-auto lg:hidden">
-              {navItems.map((item) => {
+              {visibleNavItems.map((item) => {
                 const Icon = item.icon;
-                const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                const active = isActivePath(pathname, item.href);
                 return (
                   <Link
                     key={item.href}
@@ -119,7 +184,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </nav>
             <div className="ml-auto flex items-center gap-3">
               <span className="hidden max-w-[220px] truncate text-sm text-slate-500 sm:inline">
-                {email ?? "Not signed in"}
+                {email ? `${email}${role ? ` · ${role}` : ""}` : "Not signed in"}
               </span>
               {email ? (
                 <button

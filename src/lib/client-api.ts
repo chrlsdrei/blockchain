@@ -51,12 +51,12 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}) {
   return data as T;
 }
 
-export async function syncCurrentUser() {
+export async function syncCurrentUser<T = { user: { role: "ADMIN" | "VOTER"; email: string } }>() {
   const token = getStoredAccessToken();
 
   if (!token) {
     return null;
   }
 
-  return apiFetch("/api/auth/sync", { method: "POST" });
+  return apiFetch<T>("/api/auth/sync", { method: "POST" });
 }

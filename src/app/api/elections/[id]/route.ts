@@ -1,6 +1,6 @@
 import { ElectionStatus } from "@/generated/prisma/enums";
 import { errorResponse, jsonResponse, parseDate, readJson } from "@/lib/api";
-import { getCurrentUser, requireAdmin } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -11,15 +11,18 @@ type RouteContext = {
 };
 
 export async function GET(request: Request, context: RouteContext) {
+  const auth = await requireAdmin(request);
+  if (!auth.user) {
+    return errorResponse(auth.error, auth.status);
+  }
+
   const { id } = await context.params;
-  const user = await getCurrentUser(request);
-  const includeAdminData = user?.role === "ADMIN";
 
   const election = await prisma.election.findUnique({
     where: { id },
     include: {
       candidates: true,
-      voters: includeAdminData,
+      voters: true,
       createdBy: {
         select: { id: true, name: true, email: true },
       },

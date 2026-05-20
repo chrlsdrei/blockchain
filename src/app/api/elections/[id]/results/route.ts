@@ -1,4 +1,5 @@
 import { errorResponse, jsonResponse } from "@/lib/api";
+import { requireAdmin } from "@/lib/auth";
 import { getBlockchainResults } from "@/lib/blockchain-service";
 import { prisma } from "@/lib/prisma";
 
@@ -9,7 +10,12 @@ type RouteContext = {
   params: Promise<{ id: string }>;
 };
 
-export async function GET(_request: Request, context: RouteContext) {
+export async function GET(request: Request, context: RouteContext) {
+  const auth = await requireAdmin(request);
+  if (!auth.user) {
+    return errorResponse(auth.error, auth.status);
+  }
+
   const { id } = await context.params;
   const election = await prisma.election.findUnique({
     where: { id },

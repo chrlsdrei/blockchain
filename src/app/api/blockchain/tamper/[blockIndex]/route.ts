@@ -1,5 +1,6 @@
 import axios from "axios";
 import { errorResponse, jsonResponse } from "@/lib/api";
+import { requireAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
 
 export const runtime = "nodejs";
@@ -9,7 +10,12 @@ type RouteContext = {
   params: Promise<{ blockIndex: string }>;
 };
 
-export async function POST(_request: Request, context: RouteContext) {
+export async function POST(request: Request, context: RouteContext) {
+  const auth = await requireAdmin(request);
+  if (!auth.user) {
+    return errorResponse(auth.error, auth.status);
+  }
+
   const { blockIndex } = await context.params;
   const index = Number(blockIndex);
 

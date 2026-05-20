@@ -6,7 +6,12 @@ import { prisma } from "@/lib/prisma";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const auth = await requireAdmin(request);
+  if (!auth.user) {
+    return errorResponse(auth.error, auth.status);
+  }
+
   const elections = await prisma.election.findMany({
     orderBy: { createdAt: "desc" },
     include: {
