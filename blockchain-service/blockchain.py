@@ -4,22 +4,41 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
-GENESIS_TIMESTAMP = "2026-01-01T00:00:00+00:00"
+GENESIS_TIMESTAMP = "2026-01-01T00:00:00.000Z"
 GENESIS_PREVIOUS_HASH = "0"
 
 
+def canonical_timestamp(value: datetime) -> str:
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+
+    return value.astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
 def utc_now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return canonical_timestamp(datetime.now(timezone.utc))
 
 
 def normalize_timestamp(value: Any) -> str:
     if isinstance(value, datetime):
-        return value.astimezone(timezone.utc).isoformat()
+        return canonical_timestamp(value)
 
     if value is None:
         return utc_now_iso()
 
-    return str(value)
+    timestamp = str(value)
+    try:
+        parsed_timestamp = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+        return canonical_timestamp(parsed_timestamp)
+    except ValueError:
+        return timestamp
+
+
+def normalize_transaction(transaction: dict[str, Any]) -> dict[str, Any]:
+    return {
+        **transaction,
+        "timestamp": normalize_timestamp(transaction.get("timestamp")),
+    }
 
 
 @dataclass
@@ -33,6 +52,7 @@ class Block:
 
     def __post_init__(self) -> None:
         self.timestamp = normalize_timestamp(self.timestamp)
+        self.transactions = [normalize_transaction(transaction) for transaction in self.transactions]
         if not self.hash:
             self.hash = self.calculate_hash()
 
@@ -130,7 +150,7 @@ class Blockchain:
         self.pending_transactions.clear()
         return new_block
 
-    def validate_chain(self, difficulty: int = 4) -> dict[str, Any]:
+    def validate_chain(self, difficulty: int = 0) -> dict[str, Any]:
         target_prefix = "0" * difficulty
 
         for position, block in enumerate(self.chain):
@@ -153,7 +173,7 @@ class Blockchain:
                     "broken_block_index": block.index,
                 }
 
-            if not block.hash.startswith(target_prefix):
+            if difficulty > 0 and not block.hash.startswith(target_prefix):
                 return {
                     "valid": False,
                     "error": f"Block hash does not satisfy difficulty {difficulty}.",

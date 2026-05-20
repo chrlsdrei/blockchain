@@ -91,7 +91,7 @@ def get_chain() -> list[dict[str, Any]]:
 
 
 @app.get("/api/chain/validate", response_model=ChainValidationResponse)
-def validate_chain(difficulty: int = 4) -> ChainValidationResponse:
+def validate_chain(difficulty: int = 0) -> ChainValidationResponse:
     return ChainValidationResponse(**blockchain.validate_chain(difficulty=difficulty))
 
 

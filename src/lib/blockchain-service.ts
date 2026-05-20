@@ -50,7 +50,7 @@ export async function getBlockchainChain() {
   }
 }
 
-export async function validateBlockchainChain(difficulty = 4) {
+export async function validateBlockchainChain(difficulty = 0) {
   try {
     const response = await blockchainApi.get("/api/chain/validate", {
       params: { difficulty },

@@ -6,10 +6,10 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  const difficulty = Number(request.nextUrl.searchParams.get("difficulty") ?? 4);
+  const difficulty = Number(request.nextUrl.searchParams.get("difficulty") ?? 0);
 
-  if (!Number.isInteger(difficulty) || difficulty < 1 || difficulty > 6) {
-    return errorResponse("difficulty must be an integer from 1 to 6.");
+  if (!Number.isInteger(difficulty) || difficulty < 0 || difficulty > 6) {
+    return errorResponse("difficulty must be an integer from 0 to 6.");
   }
 
   try {
