@@ -25,6 +25,14 @@ def create_blockchain() -> tuple[Blockchain, str | None]:
         return Blockchain(), str(error)
 
 
+def get_cors_origins() -> list[str]:
+    configured_origins = os.environ.get("FRONTEND_ORIGINS")
+    if configured_origins:
+        return [origin.strip() for origin in configured_origins.split(",") if origin.strip()]
+
+    return ["http://localhost:3000", "http://127.0.0.1:3000"]
+
+
 blockchain, startup_persistence_error = create_blockchain()
 
 app = FastAPI(title="VoteChain Blockchain Service")
@@ -32,7 +40,7 @@ app.state.persistence_error = startup_persistence_error
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origins=get_cors_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
