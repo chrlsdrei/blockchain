@@ -30,10 +30,10 @@ function getDatabaseUrlFromEnvLocal() {
     .replace(/^['"]|['"]$/g, "");
 }
 
-const connectionString = getDatabaseUrlFromEnvLocal();
+const connectionString = process.env.DATABASE_URL ?? getDatabaseUrlFromEnvLocal();
 
 if (!connectionString) {
-  throw new Error("DATABASE_URL must be set in .env.local.");
+  throw new Error("DATABASE_URL must be set in the environment or .env.local.");
 }
 
 const adapter = new PrismaPg({ connectionString });
