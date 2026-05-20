@@ -11,3 +11,87 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+model User {
+  id          String       @id @default(cuid())
+  email       String       @unique
+  name        String
+  role        Role         @default(VOTER)
+  createdAt   DateTime     @default(now())
+  elections   Election[]
+  voterTokens VoterToken[]
+}
+
+enum Role {
+  ADMIN
+  VOTER
+}
+
+model Election {
+  id          String         @id @default(cuid())
+  title       String
+  description String?
+  status      ElectionStatus @default(DRAFT)
+  startDate   DateTime?
+  endDate     DateTime?
+  createdBy   User           @relation(fields: [createdById], references: [id])
+  createdById String
+  candidates  Candidate[]
+  voters      VoterToken[]
+  createdAt   DateTime       @default(now())
+
+  @@index([createdById])
+  @@index([status])
+}
+
+enum ElectionStatus {
+  DRAFT
+  ACTIVE
+  CLOSED
+}
+
+model Candidate {
+  id         String   @id @default(cuid())
+  name       String
+  election   Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  electionId String
+
+  @@index([electionId])
+}
+
+model VoterToken {
+  id         String   @id @default(cuid())
+  token      String   @unique @default(cuid())
+  election   Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  electionId String
+  user       User?    @relation(fields: [userId], references: [id])
+  userId     String?
+  hasVoted   Boolean  @default(false)
+
+  @@index([electionId])
+  @@index([userId])
+}
+
+model Block {
+  id           String        @id @default(cuid())
+  index        Int           @unique
+  timestamp    DateTime      @default(now())
+  previousHash String
+  hash         String
+  nonce        Int
+  transactions Transaction[]
+}
+
+model Transaction {
+  id          String   @id @default(cuid())
+  voterToken  String
+  candidateId String
+  electionId  String
+  timestamp   DateTime @default(now())
+  block       Block    @relation(fields: [blockId], references: [id], onDelete: Cascade)
+  blockId     String
+
+  @@index([blockId])
+  @@index([electionId])
+  @@index([candidateId])
+}
